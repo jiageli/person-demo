@@ -1,0 +1,24 @@
+# Nacos shared-configs: common.yaml（DEFAULT_GROUP）
+logging:
+  level:
+    root: INFO
+    com.personnel: INFO
+  charset:
+    console: UTF-8
+    file: UTF-8
+
+security:
+  jwt:
+    expires-in: 28800
+  permission-cache:
+    ttl-seconds: 60
+
+pagination:
+  default-size: 20
+  max-size: 100
+
+spring:
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
