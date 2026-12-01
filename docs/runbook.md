@@ -172,3 +172,43 @@ APP_IMAGE=registry/personnel-app:1.0.1 ./scripts/deploy.sh
 - MySQL 演练使用 8.0.33 二进制包（非包管理器安装），备份工具为 MariaDB 10.11.19 客户端；真实生产建议同版本 mysqldump。
 - H2 与 MySQL 在排序/时间精度/大小写上存在差异；H2 结果不能替代 MySQL 8 验证。
 - `must_change_password` 由前端强制引导，后端 test profile 不拦截；生产如需硬拦截需在网关/过滤器补充。
+
+## 11. 自动化发布与部署脚本（供 LOOP 节点调用）
+
+> 两个脚本都只从环境变量读取凭据，不把 token/密码写入仓库、git 配置或 remote URL。
+
+### 11.1 `scripts/publish-github.sh`
+
+| 变量 | 必填 | 说明 |
+|---|---|---|
+| `GITHUB_TOKEN` | 是 | 有 `repo` 权限的 token，仅进程内使用 |
+| `BRANCH` | 否 | 默认当前分支；禁止 main/master |
+| `BASE` | 否 | 默认 `main` |
+| `REPO_SLUG` | 否 | 默认 `jiageli/person-demo` |
+| `PR_TITLE` / `PR_BODY_FILE` | 否 | PR 标题/正文文件 |
+
+```bash
+GITHUB_TOKEN=*** BRANCH=feature/xxx BASE=main ./scripts/publish-github.sh
+```
+
+幂等行为：PR 已 open → `PR_EXISTS`；已合并且分支无新提交 → `PR_MERGED`；否则创建并输出 `PR_CREATED`。
+
+### 11.2 `scripts/deploy-server.sh`
+
+| 变量 | 必填 | 默认 |
+|---|---|---|
+| `DEPLOY_HOST` | 是 | - |
+| `DEPLOY_PORT` | 否 | `30000` |
+| `DEPLOY_USER` | 否 | `root` |
+| `DEPLOY_DIR` | 否 | `/data/lixiangjia/dsh/project/person-demo` |
+| `DEPLOY_SSH_KEY` | 否 | `$HOME/.ssh/id_ed25519` |
+| `HTTP_PORT` / `APP_HOST_PORT` | 否 | `30030` / `18080` |
+| `APP_TAG` | 否 | `personnel-app:1.0.0` |
+| `SMOKE_ADMIN_USER` / `SMOKE_ADMIN_PASSWORD` | 否 | 设置后追加登录冒烟 |
+
+```bash
+DEPLOY_HOST=36.137.99.178 DEPLOY_SSH_KEY=/root/.ssh/id_ed25519 \
+HTTP_PORT=30030 APP_HOST_PORT=18080 ./scripts/deploy-server.sh
+```
+
+流程：打包 `jar`/`dist`/`deploy`/`scripts` → scp → 服务器 `docker build` → 依赖容器健康 → `--force-recreate app` → nginx → 健康/首页/匿名 401/登录冒烟。目标机 `deploy/.env` 必须已存在，脚本不会创建或覆盖。
